@@ -2,6 +2,7 @@ import type { Game } from '../../../types/game'
 
 interface OtherGameCardProps {
   game: Game
+  isLast?: boolean
 }
 
 const STATUS_COLOR: Record<string, string> = {
@@ -12,12 +13,12 @@ const STATUS_COLOR: Record<string, string> = {
   '우천취소': '#3b82f6',
 }
 
-export function OtherGameCard({ game }: OtherGameCardProps) {
+export function OtherGameCard({ game, isLast }: OtherGameCardProps) {
   const hasScore = game.home_score !== null && game.away_score !== null
 
   return (
-    <div className="flex items-center px-4 py-3 border-b border-gray-100 last:border-0">
-      {/* 팀명 + 스코어 */}
+    <div className="flex items-center px-4 py-3"
+         style={{ borderBottom: isLast ? 'none' : '1px solid #f3f4f6' }}>
       <div className="flex-1 flex items-center gap-3">
         <div className="w-14 text-right text-sm font-semibold text-gray-800">{game.away_team}</div>
         <div className="flex items-center gap-1.5 text-base font-black text-gray-900">
@@ -27,8 +28,6 @@ export function OtherGameCard({ game }: OtherGameCardProps) {
         </div>
         <div className="w-14 text-left text-sm font-semibold text-gray-800">{game.home_team}</div>
       </div>
-
-      {/* 우측 정보 */}
       <div className="flex flex-col items-end gap-0.5 shrink-0">
         <span className="text-[10px] font-semibold" style={{ color: STATUS_COLOR[game.status] ?? '#6b7280' }}>
           {game.status === '진행 중' ? `LIVE · ${game.inning}` : game.status === '경기 전' ? game.time : game.status}
