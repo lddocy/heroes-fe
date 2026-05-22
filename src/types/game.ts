@@ -12,4 +12,5 @@ export interface Game {
   away_pitcher: string
   inning: string
   tv: string
+  goods_no?: string | null
 }

@@ -1,152 +1,189 @@
 import { useState, useEffect } from 'react'
+import { Icon } from '@iconify/react'
 import { getSchedule } from '../api/game'
 import { colors } from '../lib/colors'
+import { HEROES_TEAM } from '../lib/constants'
+import { LoadingState } from '../components/common/LoadingState'
+import { GameListItem } from '../components/features/schedule/GameListItem'
 import type { Game } from '../types/game'
 
-const HEROES_TEAM = '키움'
+const DAY_LABELS = ['일', '월', '화', '수', '목', '금', '토']
 
-function groupByDate(games: Game[]): Record<string, Game[]> {
-  return games.reduce<Record<string, Game[]>>((acc, g) => {
-    ;(acc[g.date] ??= []).push(g)
-    return acc
-  }, {})
+function getCalendarDays(year: number, month: number): (number | null)[] {
+  const firstDay = new Date(year, month - 1, 1).getDay()
+  const daysInMonth = new Date(year, month, 0).getDate()
+  const days: (number | null)[] = Array(firstDay).fill(null)
+  for (let d = 1; d <= daysInMonth; d++) days.push(d)
+  return days
 }
 
-function formatDate(dateStr: string): string {
-  const d = new Date(dateStr)
-  const days = ['일', '월', '화', '수', '목', '금', '토']
-  return `${d.getMonth() + 1}/${d.getDate()} (${days[d.getDay()]})`
-}
-
-const STATUS_COLOR: Record<string, string> = {
-  '진행 중': '#22C55E',
-  '종료': '#666678',
-  '경기 전': '#F59E0B',
-  '취소': '#EF4444',
-  '우천취소': '#3B82F6',
+function toDateStr(year: number, month: number, day: number) {
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
 }
 
 export default function SchedulePage() {
   const now = new Date()
   const [year, setYear] = useState(now.getFullYear())
   const [month, setMonth] = useState(now.getMonth() + 1)
-  const [heroesOnly, setHeroesOnly] = useState(false)
+  const [selectedDay, setSelectedDay] = useState<number | null>(now.getDate())
   const [games, setGames] = useState<Game[]>([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    setLoading(true)
-    getSchedule(year, month, heroesOnly ? HEROES_TEAM : undefined)
-      .then(setGames)
-      .finally(() => setLoading(false))
-  }, [year, month, heroesOnly])
-
-  const grouped = groupByDate(games)
-  const dates = Object.keys(grouped).sort()
+    getSchedule(year, month).then(setGames).finally(() => setLoading(false))
+  }, [year, month])
 
   const prevMonth = () => {
-    if (month === 1) { setYear(y => y - 1); setMonth(12) }
-    else setMonth(m => m - 1)
+    setLoading(true)
+    setSelectedDay(null)
+    if (month === 1) { setYear((y) => y - 1); setMonth(12) }
+    else setMonth((m) => m - 1)
   }
   const nextMonth = () => {
-    if (month === 12) { setYear(y => y + 1); setMonth(1) }
-    else setMonth(m => m + 1)
+    setLoading(true)
+    setSelectedDay(null)
+    if (month === 12) { setYear((y) => y + 1); setMonth(1) }
+    else setMonth((m) => m + 1)
   }
+
+  const gamesByDate = games.reduce<Record<string, Game[]>>((acc, g) => {
+    (acc[g.date] ??= []).push(g)
+    return acc
+  }, {})
+
+  const calendarDays = getCalendarDays(year, month)
+  const today = now.getFullYear() === year && now.getMonth() + 1 === month ? now.getDate() : null
+  const selectedDateStr = selectedDay ? toDateStr(year, month, selectedDay) : null
+  const selectedGames = selectedDateStr ? gamesByDate[selectedDateStr] ?? [] : []
 
   return (
     <div className="pb-4">
       {/* 월 네비게이션 */}
-      <div className="flex items-center justify-between px-4 py-3">
-        <button onClick={prevMonth} className="p-1.5 rounded-lg" style={{ color: colors.text.secondary }}>
-          ‹
+      <div className="flex items-center justify-between px-5 py-4">
+        <button
+          onClick={prevMonth}
+          className="w-8 h-8 flex items-center justify-center rounded-full"
+          style={{ backgroundColor: colors.bg.surface }}
+        >
+          <Icon icon="mdi:chevron-left" className="text-xl" style={{ color: colors.text.secondary }} />
         </button>
         <span className="text-base font-bold" style={{ color: colors.text.primary }}>
           {year}년 {month}월
         </span>
-        <button onClick={nextMonth} className="p-1.5 rounded-lg" style={{ color: colors.text.secondary }}>
-          ›
-        </button>
-      </div>
-
-      {/* 히어로즈 경기만 필터 */}
-      <div className="flex items-center gap-2 px-4 pb-3">
         <button
-          onClick={() => setHeroesOnly(h => !h)}
-          className="px-3 py-1 rounded-full text-xs font-semibold border transition-colors"
-          style={{
-            backgroundColor: heroesOnly ? colors.brand.DEFAULT : 'transparent',
-            borderColor: heroesOnly ? colors.brand.DEFAULT : colors.bg.border,
-            color: heroesOnly ? '#fff' : colors.text.muted,
-          }}
+          onClick={nextMonth}
+          className="w-8 h-8 flex items-center justify-center rounded-full"
+          style={{ backgroundColor: colors.bg.surface }}
         >
-          히어로즈 경기만
+          <Icon icon="mdi:chevron-right" className="text-xl" style={{ color: colors.text.secondary }} />
         </button>
       </div>
 
-      {loading ? (
-        <div className="flex items-center justify-center pt-12 text-sm" style={{ color: colors.text.muted }}>
-          불러오는 중...
-        </div>
-      ) : dates.length === 0 ? (
-        <div className="flex items-center justify-center pt-12 text-sm" style={{ color: colors.text.muted }}>
-          경기 일정이 없습니다
-        </div>
-      ) : (
-        <div className="px-4 flex flex-col gap-3">
-          {dates.map((date) => (
-            <div key={date}>
-              <p className="text-[11px] font-semibold mb-1.5 px-1" style={{ color: colors.text.muted }}>
-                {formatDate(date)}
-              </p>
-              <div className="rounded-2xl overflow-hidden" style={{ backgroundColor: colors.bg.surface }}>
-                {grouped[date].map((game, i) => {
-                  const isHeroes =
-                    game.home_team === HEROES_TEAM || game.away_team === HEROES_TEAM
-                  const hasScore = game.home_score !== null && game.away_score !== null
-                  return (
-                    <div
-                      key={game.game_id}
-                      className="flex items-center px-4 py-3"
-                      style={{
-                        borderBottom:
-                          i < grouped[date].length - 1
-                            ? `1px solid ${colors.bg.elevated}`
-                            : 'none',
-                        backgroundColor: isHeroes ? 'rgba(87,5,20,0.15)' : undefined,
-                      }}
-                    >
-                      <span className="w-12 text-right text-sm font-semibold mr-2"
-                            style={{ color: isHeroes && game.away_team === HEROES_TEAM ? colors.pink.DEFAULT : colors.text.secondary }}>
-                        {game.away_team}
-                      </span>
-                      <div className="flex items-center gap-1.5 w-16 justify-center">
-                        {hasScore ? (
-                          <>
-                            <span className="text-sm font-black" style={{ color: colors.text.primary }}>{game.away_score}</span>
-                            <span className="text-xs" style={{ color: colors.bg.border }}>:</span>
-                            <span className="text-sm font-black" style={{ color: colors.text.primary }}>{game.home_score}</span>
-                          </>
-                        ) : (
-                          <span className="text-xs font-medium" style={{ color: colors.text.muted }}>{game.time}</span>
-                        )}
-                      </div>
-                      <span className="w-12 text-left text-sm font-semibold ml-2"
-                            style={{ color: isHeroes && game.home_team === HEROES_TEAM ? colors.pink.DEFAULT : colors.text.secondary }}>
-                        {game.home_team}
-                      </span>
-                      <div className="flex flex-col items-end ml-auto shrink-0">
-                        <span className="text-[10px] font-bold"
-                              style={{ color: STATUS_COLOR[game.status] ?? colors.text.muted }}>
-                          {game.status}
-                        </span>
-                        <span className="text-[10px]" style={{ color: colors.text.muted }}>{game.stadium}</span>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
+      {/* 캘린더 */}
+      <div className="mx-4">
+        <div className="grid grid-cols-7 px-2 pt-3 pb-1">
+          {DAY_LABELS.map((d, i) => (
+            <span
+              key={d}
+              className="text-center text-[11px] font-semibold pb-2"
+              style={{
+                color: i === 0 ? colors.semantic.cancel
+                     : i === 6 ? colors.semantic.info
+                     : colors.text.muted,
+              }}
+            >
+              {d}
+            </span>
           ))}
+        </div>
+
+        <div className="grid grid-cols-7 px-2 pb-3 gap-y-1">
+          {calendarDays.map((day, i) => {
+            if (!day) return <div key={`empty-${i}`} />
+
+            const dateStr = toDateStr(year, month, day)
+            const dayGames = gamesByDate[dateStr] ?? []
+            const hasHeroes = dayGames.some(
+              (g) => g.home_team === HEROES_TEAM || g.away_team === HEROES_TEAM,
+            )
+            const hasOther = dayGames.some(
+              (g) => g.home_team !== HEROES_TEAM && g.away_team !== HEROES_TEAM,
+            )
+            const isSelected = selectedDay === day
+            const isToday = today === day
+            const dayOfWeek = i % 7
+
+            return (
+              <button
+                key={day}
+                onClick={() => setSelectedDay(isSelected ? null : day)}
+                className="flex flex-col items-center py-1 rounded-xl transition-colors"
+                style={{ backgroundColor: isSelected ? colors.brand.DEFAULT : 'transparent' }}
+              >
+                <span
+                  className="text-xs font-semibold w-7 h-7 flex items-center justify-center rounded-full"
+                  style={{
+                    color: isSelected      ? '#fff'
+                         : isToday        ? colors.brand.DEFAULT
+                         : dayOfWeek === 0 ? colors.semantic.cancel
+                         : dayOfWeek === 6 ? colors.semantic.info
+                         : colors.text.primary,
+                    fontWeight:     isToday ? 800 : undefined,
+                    textDecoration: isToday && !isSelected ? 'underline' : undefined,
+                  }}
+                >
+                  {day}
+                </span>
+                <div className="flex gap-0.5 h-1.5 items-center">
+                  {hasHeroes && (
+                    <span
+                      className="w-1.5 h-1.5 rounded-full"
+                      style={{ backgroundColor: isSelected ? 'rgba(255,255,255,0.8)' : colors.brand.accent }}
+                    />
+                  )}
+                  {hasOther && (
+                    <span
+                      className="w-1.5 h-1.5 rounded-full"
+                      style={{ backgroundColor: isSelected ? 'rgba(255,255,255,0.4)' : colors.text.muted }}
+                    />
+                  )}
+                </div>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      {/* 범례 */}
+      <div className="flex items-center gap-4 px-5 mt-2">
+        <div className="flex items-center gap-1.5">
+          <span className="w-2 h-2 rounded-full" style={{ backgroundColor: colors.brand.accent }} />
+          <span className="text-[10px]" style={{ color: colors.text.muted }}>히어로즈</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <span className="w-2 h-2 rounded-full" style={{ backgroundColor: colors.text.muted }} />
+          <span className="text-[10px]" style={{ color: colors.text.muted }}>다른 경기</span>
+        </div>
+      </div>
+
+      {/* 선택된 날짜 경기 목록 */}
+      {selectedDay && (
+        <div className="mx-4 mt-3">
+          {loading ? (
+            <LoadingState className="py-8" />
+          ) : selectedGames.length === 0 ? (
+            <LoadingState message="경기가 없는 날입니다." className="py-8" />
+          ) : (
+            <div className="rounded-2xl overflow-hidden" style={{ backgroundColor: colors.bg.surface }}>
+              {selectedGames.map((game, i) => (
+                <GameListItem
+                  key={game.game_id}
+                  game={game}
+                  isLast={i === selectedGames.length - 1}
+                />
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>

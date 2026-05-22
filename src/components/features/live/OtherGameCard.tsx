@@ -1,38 +1,54 @@
 import type { Game } from '../../../types/game'
+import { getTeamLogo } from '../../../lib/teamLogo'
+import { StatusBadge } from '../../common/StatusBadge'
+import { colors } from '../../../lib/colors'
 
 interface OtherGameCardProps {
   game: Game
   isLast?: boolean
 }
 
-const STATUS_COLOR: Record<string, string> = {
-  '진행 중': '#22c55e',
-  '종료': '#9ca3af',
-  '경기 전': '#f59e0b',
-  '취소': '#ef4444',
-  '우천취소': '#3b82f6',
+function TeamLogoName({ name }: { name: string }) {
+  const logo = getTeamLogo(name)
+  return (
+    <div className="flex flex-col items-center gap-0.5 w-14">
+      {logo
+        ? <img src={logo} alt={name} className="w-7 h-7 object-contain" />
+        : <span className="w-7 h-7" />
+      }
+      <span
+        className="text-xs font-semibold text-center leading-tight"
+        style={{ color: colors.text.primary }}
+      >
+        {name}
+      </span>
+    </div>
+  )
 }
 
 export function OtherGameCard({ game, isLast }: OtherGameCardProps) {
   const hasScore = game.home_score !== null && game.away_score !== null
 
   return (
-    <div className="flex items-center px-4 py-3"
-         style={{ borderBottom: isLast ? 'none' : '1px solid #f3f4f6' }}>
-      <div className="flex-1 flex items-center gap-3">
-        <div className="w-14 text-right text-sm font-semibold text-gray-800">{game.away_team}</div>
-        <div className="flex items-center gap-1.5 text-base font-black text-gray-900">
+    <div
+      className="flex items-center px-4 py-3"
+      style={{ borderBottom: isLast ? 'none' : `1px solid ${colors.bg.border}` }}
+    >
+      <div className="flex-1 flex items-center justify-center gap-2">
+        <TeamLogoName name={game.away_team} />
+        <div
+          className="flex items-center gap-1.5 text-base font-black w-12 justify-center"
+          style={{ color: colors.text.primary }}
+        >
           <span>{hasScore ? game.away_score : '-'}</span>
-          <span className="text-gray-300 font-light text-sm">:</span>
+          <span className="font-light text-sm" style={{ color: colors.bg.elevated }}>:</span>
           <span>{hasScore ? game.home_score : '-'}</span>
         </div>
-        <div className="w-14 text-left text-sm font-semibold text-gray-800">{game.home_team}</div>
+        <TeamLogoName name={game.home_team} />
       </div>
-      <div className="flex flex-col items-end gap-0.5 shrink-0">
-        <span className="text-[10px] font-semibold" style={{ color: STATUS_COLOR[game.status] ?? '#6b7280' }}>
-          {game.status === '진행 중' ? `LIVE · ${game.inning}` : game.status === '경기 전' ? game.time : game.status}
-        </span>
-        <span className="text-[10px] text-gray-400">{game.stadium}</span>
+      <div className="flex flex-col items-end gap-1 shrink-0 ml-2">
+        <StatusBadge status={game.status} inning={game.inning} />
+        <span className="text-[10px]" style={{ color: colors.text.muted }}>{game.stadium}</span>
       </div>
     </div>
   )
